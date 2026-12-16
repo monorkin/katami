@@ -49,7 +49,7 @@ pub enum Command {
         #[usage(long)]
         cwd: Option<PathBuf>,
     },
-    /// Install the memory relays into codex, pi, and opencode
+    /// Install the memory relays into codex, pi, opencode, and agy
     Relays {
         #[usage(subcommand)]
         command: RelaysCommand,
@@ -97,7 +97,7 @@ pub enum Command {
 
 #[derive(Subcommands)]
 pub enum RelaysCommand {
-    /// Write the relays into codex, pi, and opencode
+    /// Write the relays into codex, pi, opencode, and agy
     Install,
     /// Show each relay's installed state
     Status,

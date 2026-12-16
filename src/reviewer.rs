@@ -30,6 +30,7 @@ use crate::paths;
 use crate::project;
 use crate::search;
 use crate::transcript::{self, Source};
+use crate::transcript_agy;
 use crate::transcript_codex;
 use crate::transcript_opencode;
 use crate::transcript_pi;
@@ -136,6 +137,10 @@ fn read_delta(memory: &Memory, source: &Source, context_limit: usize) -> Result<
             let offset = memory.cursor(&source.cursor_key())?;
             transcript::read_delta_with(path, offset, context_limit, transcript_pi::turn_from)
         }
+        Source::File { tool: Tool::Agy, path } => {
+            let offset = memory.cursor(&source.cursor_key())?;
+            transcript::read_delta_with(path, offset, context_limit, transcript_agy::turn_from)
+        }
         Source::File { path, .. } => {
             let offset = memory.cursor(&source.cursor_key())?;
             transcript::read_delta(path, offset, context_limit)
@@ -228,12 +233,25 @@ fn enqueue(source: &Source, cwd: Option<&Path>) -> Result<()> {
 }
 
 /// A stable label for the session a chunk came from — the transcript file's
-/// stem, or the opencode session id.
+/// stem, agy's conversation directory id, or the opencode session id.
 fn source_session(source: &Source) -> Option<String> {
     match source {
+        Source::File { tool: Tool::Agy, path } => agy_session_id(path)
+            .or_else(|| path.file_stem().map(|it| it.to_string_lossy().to_string())),
         Source::File { path, .. } => path.file_stem().map(|it| it.to_string_lossy().to_string()),
         Source::Opencode { session_id } => Some(session_id.clone()),
     }
+}
+
+/// agy transcripts live at `…/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`;
+/// the stem is always `transcript`, so the conversation folder is the session id.
+fn agy_session_id(path: &Path) -> Option<String> {
+    let components: Vec<&str> = path
+        .components()
+        .filter_map(|it| it.as_os_str().to_str())
+        .collect();
+    let position = components.iter().position(|it| *it == ".system_generated")?;
+    position.checked_sub(1).map(|i| components[i].to_string())
 }
 
 fn label_turns(delta: &transcript::Delta) -> Vec<LabeledTurn> {

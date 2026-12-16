@@ -6,8 +6,8 @@
 //! same supervisor. The relays gate on `KATAMI_HOOK_SOCKET`, so an installed
 //! relay is inert outside a supervised session. Everything is additive and
 //! marked as katami-managed: pi and opencode get one materialized file each,
-//! codex gets our hook entries merged into its `hooks.json` with the user's
-//! own entries preserved.
+//! codex and agy get our hook entries merged into their `hooks.json` with the
+//! user's own entries preserved.
 
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -27,6 +27,16 @@ const CODEX_EVENTS: [(&str, u64); 4] = [
     ("UserPromptSubmit", 3),
     ("Stop", 3),
     ("SessionEnd", 3),
+];
+
+/// Antigravity (agy) fires PreInvocation before every model call rather than
+/// UserPromptSubmit; the hook client gates on `invocationNum == 0` so only the
+/// start of a turn queries memory. There is no SessionEnd event — the
+/// supervisor's exit backstop runs the final review.
+const AGY_EVENTS: [(&str, u64); 3] = [
+    ("SessionStart", 5),
+    ("PreInvocation", 3),
+    ("Stop", 3),
 ];
 
 pub struct Installed {
@@ -73,6 +83,7 @@ fn install(agent: &Path) -> Result<Vec<Installed>> {
         install_file("pi", &pi_path(), &pi_contents())?,
         install_file("opencode", &opencode_path(), OPENCODE_RELAY)?,
         install_codex(agent)?,
+        install_agy(agent)?,
     ])
 }
 
@@ -137,16 +148,63 @@ fn is_agent_group(group: &Value) -> bool {
         .any(|command| command.contains(" hook codex "))
 }
 
+/// Merges our named `"katami"` hook into agy's `hooks.json`, keeping every
+/// other named hook (like `"herdr"`) untouched.
+fn install_agy(agent: &Path) -> Result<Installed> {
+    let path = agy_hooks_path();
+    let mut config = match fsutil::read_json(&path) {
+        Ok(value) if value.is_object() => value,
+        _ => json!({}),
+    };
+    let before = config.clone();
+    merge_agy_hooks(&mut config, agent);
+
+    let changed = config != before;
+    if changed {
+        fsutil::write_json_atomically(&path, &config)?;
+    }
+    Ok(Installed { tool: "agy", path, changed })
+}
+
+fn merge_agy_hooks(config: &mut Value, agent: &Path) {
+    let root = config.as_object_mut().expect("agy config is an object");
+    let mut katami = serde_json::Map::new();
+    for (event, timeout) in AGY_EVENTS {
+        let command = format!("{} hook agy {event}", agent.display());
+        katami.insert(
+            event.to_string(),
+            json!([{ "type": "command", "command": command, "timeout": timeout }]),
+        );
+    }
+    root.insert("katami".to_string(), Value::Object(katami));
+}
+
 fn current_states() -> Result<Vec<(&'static str, PathBuf, bool)>> {
     let agent = paths::own_binary()?;
     let pi = pi_path();
     let opencode = opencode_path();
     let codex = codex_hooks_path();
+    let agy = agy_hooks_path();
     Ok(vec![
         ("pi", pi.clone(), std::fs::read_to_string(&pi).ok().as_deref() == Some(pi_contents().as_str())),
         ("opencode", opencode.clone(), std::fs::read_to_string(&opencode).ok().as_deref() == Some(OPENCODE_RELAY)),
         ("codex", codex.clone(), codex_installed(&codex, &agent)),
+        ("agy", agy.clone(), agy_installed(&agy, &agent)),
     ])
+}
+
+fn agy_installed(path: &Path, _agent: &Path) -> bool {
+    let Ok(config) = fsutil::read_json(path) else {
+        return false;
+    };
+    AGY_EVENTS.iter().all(|(event, _)| {
+        config["katami"][event]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|hook| hook["command"].as_str())
+            .any(|command| command.contains(" hook agy "))
+    })
 }
 
 fn codex_installed(path: &Path, _agent: &Path) -> bool {
@@ -176,6 +234,10 @@ fn opencode_path() -> PathBuf {
 
 fn codex_hooks_path() -> PathBuf {
     paths::codex_home().join("hooks.json")
+}
+
+fn agy_hooks_path() -> PathBuf {
+    paths::agy_config_dir().join("hooks.json")
 }
 
 #[cfg(test)]
@@ -225,5 +287,35 @@ mod tests {
         let stop = config["hooks"]["Stop"].as_array().unwrap();
         assert_eq!(stop.len(), 1);
         assert!(stop[0]["hooks"][0]["command"].as_str().unwrap().starts_with("/new/agent"));
+    }
+
+    #[test]
+    fn agy_merge_preserves_other_hooks_and_is_idempotent() {
+        let agent = Path::new("/usr/bin/katami");
+        let mut config = json!({
+            "herdr": {
+                "PreInvocation": [
+                    { "type": "command", "command": "bash '/home/x/herdr.sh' session", "timeout": 10 }
+                ]
+            }
+        });
+
+        merge_agy_hooks(&mut config, agent);
+        let after_first = config.clone();
+        merge_agy_hooks(&mut config, agent);
+        assert_eq!(config, after_first, "merging twice changes nothing");
+
+        assert!(config["herdr"]["PreInvocation"].is_array(), "user's herdr hook is kept");
+        let pre = config["katami"]["PreInvocation"].as_array().unwrap();
+        assert_eq!(pre.len(), 1);
+        assert_eq!(pre[0]["command"], "/usr/bin/katami hook agy PreInvocation");
+        assert!(config["katami"]["SessionStart"].is_array());
+        assert!(config["katami"]["Stop"].is_array());
+
+        merge_agy_hooks(&mut config, Path::new("/new/katami"));
+        assert_eq!(
+            config["katami"]["Stop"][0]["command"],
+            "/new/katami hook agy Stop"
+        );
     }
 }

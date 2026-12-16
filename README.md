@@ -4,8 +4,8 @@ A supervisor for coding agents that learns from your sessions, in Rust. It
 wraps a launch in a transparent PTY, listens to the session through hooks,
 and quietly builds a memory: what you told it about yourself, your projects,
 and the people you work with comes back as context in future sessions. Works
-with Claude Code, codex, pi, and opencode — one shared memory across all of
-them. Inspired by the memory and curation systems in
+with Claude Code, codex, pi, opencode, and Antigravity (`agy`) — one shared
+memory across all of them. Inspired by the memory and curation systems in
 [Hermes](https://github.com/NousResearch/hermes-agent). Runs on Linux and
 macOS.
 
@@ -48,6 +48,7 @@ katami claude --model opus                # forward args to claude
 katami codex                              # wrap codex
 katami pi                                 # or pi
 katami opencode                           # or opencode
+katami agy                                # or Antigravity (agy)
 katami ax --account private -- --dangerously-skip-permissions   # any launcher that ends in claude
 ```
 
@@ -76,15 +77,15 @@ katami serve                              # listen for linked machines without a
 katami memory sync                        # sync with every reachable machine and merge conflicts, now
 
 katami log -f                             # watch what the supervisor is doing
-katami relays install                     # (re)install the codex/pi/opencode relays
+katami relays install                     # (re)install the codex/pi/opencode/agy relays
 katami relays status                      # show each relay's state
 
 katami shell-completion install zsh       # bash, elvish, zsh, fish, nu, or powershell
 ```
 
-### Wrapping codex, pi, and opencode
+### Wrapping codex, pi, opencode, and agy
 
-Every launch installs a small relay into codex, pi, and opencode, so a
+Every launch installs a small relay into codex, pi, opencode, and agy, so a
 session that shells out to another tool mid-run — asking codex for a review
 from inside a claude session, say — feeds the same memory. The relays are
 inert unless launched under `katami` (they gate on a socket env var), so an
@@ -100,6 +101,8 @@ Two tool-specific notes:
   (`~/.pi/agent/extensions/katami-memory.ts`,
   `~/.config/opencode/plugins/katami-memory.js`). They're overwritten on each
   launch to stay current; don't edit them by hand.
+- **agy** gets a `"katami"` entry merged into `~/.gemini/config/hooks.json`
+  beside any existing named hooks.
 
 ## How it works
 

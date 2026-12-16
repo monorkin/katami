@@ -32,6 +32,7 @@ pub enum Tool {
     Codex,
     Pi,
     Opencode,
+    Agy,
 }
 
 impl Tool {
@@ -41,6 +42,7 @@ impl Tool {
             "codex" => Some(Tool::Codex),
             "pi" => Some(Tool::Pi),
             "opencode" => Some(Tool::Opencode),
+            "agy" | "antigravity" => Some(Tool::Agy),
             _ => None,
         }
     }
@@ -51,6 +53,7 @@ impl Tool {
             Tool::Codex => "codex",
             Tool::Pi => "pi",
             Tool::Opencode => "opencode",
+            Tool::Agy => "agy",
         }
     }
 }

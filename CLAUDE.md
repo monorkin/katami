@@ -1,6 +1,6 @@
 # katami
 
-A supervisor for coding agents (claude, codex, pi, opencode) that learns from
+A supervisor for coding agents (claude, codex, pi, opencode, agy) that learns from
 your sessions and injects the memory back as context. Rust, Linux and macOS,
 distributed through mise. Platform differences live behind
 `#[cfg(target_os)]` in `pty.rs`; `make build-all` cross-links the macOS
@@ -20,8 +20,8 @@ export XDG_DATA_HOME=$(mktemp -d)
 katami derives its whole data dir from that, so the store, models, logs, and
 launches all land in the sandbox. If embeddings are needed, symlink the real
 model dir in: `ln -s ~/.local/share/katami/models $XDG_DATA_HOME/katami/models`.
-Relays and codex hooks also write into real config — sandbox those too with
-`CODEX_HOME`, `XDG_CONFIG_HOME`, and `PI_CODING_AGENT_DIR`.
+Relays and codex/agy hooks also write into real config — sandbox those too with
+`CODEX_HOME`, `XDG_CONFIG_HOME`, `PI_CODING_AGENT_DIR`, and `AGY_CONFIG_DIR`.
 
 ## How the pieces fit
 
@@ -59,7 +59,7 @@ Relays and codex hooks also write into real config — sandbox those too with
   `review_chunks` queue → `distiller.rs` (haiku via `claude -p`) → validated
   JSON applied in one transaction. **The reviewer and curator always use
   `claude -p` for every tool's transcripts**, so claude must be installed.
-- **`transcript.rs`** + `transcript_{codex,pi,opencode}.rs` parse each tool's
+- **`transcript.rs`** + `transcript_{codex,pi,opencode,agy}.rs` parse each tool's
   session format behind one `Source` abstraction. Each parser structurally
   filters katami's own injected context so the store never eats its output.
 - **`curator.rs`** consolidates observations into cards and retires unused

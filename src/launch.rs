@@ -1,10 +1,10 @@
 //! Composing and launching the wrapped coding tool.
 //!
 //! The command is whatever follows `katami` — a bare `claude`, `codex`, `pi`,
-//! `opencode`, or a wrapper like `ax --account work -- --dangerously-skip-permissions`.
+//! `opencode`, `agy`, or a wrapper like `ax --account work -- --dangerously-skip-permissions`.
 //! The first word is the program; the rest are its arguments, passed verbatim.
 //!
-//! Every launch first installs the relays into codex, pi, and opencode, so a
+//! Every launch first installs the relays into codex, pi, opencode, and agy, so a
 //! session that shells out to another tool mid-run relays to this same
 //! supervisor. Claude alone needs a per-launch settings overlay and skill
 //! materialization; the others carry their integration in their relays.
@@ -182,7 +182,11 @@ mod tests {
         assert!(wraps_claude(&["ax".into(), "--account".into(), "work".into(), "--".into()]));
         assert!(!wraps_claude(&["codex".into()]));
         assert!(!wraps_claude(&["pi".into(), "--mode".into(), "json".into()]));
+        assert!(!wraps_claude(&["agy".into()]));
+        assert!(!wraps_claude(&["antigravity".into()]));
         assert_eq!(wrapped_tool(&["ax".into(), "run".into(), "--".into()]), Tool::Claude);
         assert_eq!(wrapped_tool(&["opencode".into()]), Tool::Opencode);
+        assert_eq!(wrapped_tool(&["agy".into()]), Tool::Agy);
+        assert_eq!(wrapped_tool(&["antigravity".into()]), Tool::Agy);
     }
 }

@@ -41,6 +41,7 @@ pub mod shared;
 pub mod supervisor;
 pub mod tailscale;
 pub mod transcript;
+pub mod transcript_agy;
 pub mod transcript_codex;
 pub mod transcript_opencode;
 pub mod transcript_pi;

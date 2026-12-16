@@ -59,6 +59,14 @@ pub fn opencode_db() -> PathBuf {
     }
 }
 
+pub fn agy_config_dir() -> PathBuf {
+    if let Some(dir) = env::var_os("AGY_CONFIG_DIR").filter(|it| !it.is_empty()) {
+        PathBuf::from(dir)
+    } else {
+        home().join(".gemini/config")
+    }
+}
+
 fn config_home() -> PathBuf {
     if let Some(dir) = env::var_os("XDG_CONFIG_HOME").filter(|it| !it.is_empty()) {
         PathBuf::from(dir)
